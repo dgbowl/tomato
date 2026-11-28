@@ -151,4 +151,5 @@ def test_counter_measure_task_measure(datadir, start_tomato_daemon, stop_tomato_
         name="example_counter:example-addr:1",
         **kwargs,
     )
+    print(f"{ret=}")
     assert ret.success
