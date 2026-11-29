@@ -540,10 +540,6 @@ class ModelComponent(metaclass=ABCMeta):
         Target function for the :obj:`self.action_thread` for handling hardware actions.
 
         This function waits for an action passed using :obj:`self.action_list`, and then processes that action using :func:`self.action_set`. If no action is received within :obj:`Settings.action_interval`, the :func:`self.action_idle` is executed instead.
-
-        .. note::
-            Only functions called from this function should be interacting with the hardware. This includes :func:`self.action_set` and :func:`self.action_idle`.
-
         """
         thread = current_thread()
         logger = logging.getLogger(f"{__name__}.action_runner({thread.native_id})")
@@ -568,10 +564,25 @@ class ModelComponent(metaclass=ABCMeta):
         logger.warning("%s: action runner thread is quitting", self.name)
 
     def action_set(self, attr: str, val: Val) -> None:
+        """
+        Helper function for processing "set" attribute actions.
+
+        This function should also set the attribute on :obj:`self` to the required value, if communication with the hardware is successful.
+
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.action_thread`.
+        """
         setattr(self, attr, val)
 
     def action_idle(self) -> None:
-        pass
+        """
+        Helper function for performing any actions when the :obj:`self.action_thread` is idle.
+
+        This function gets triggered only after a timeout (:obj:`action_interval`) in the :obj:`self.action_thread` has been reached without receiving another action. It can be used to define regular fetch of attribute values from the device.
+
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.action_thread`.
+        """
 
     def task_runner(self) -> None:
         """
@@ -647,6 +658,10 @@ class ModelComponent(metaclass=ABCMeta):
         Periodically called task execution function.
 
         This function is responsible for updating :obj:`self.data` with new data, i.e. performing the measurement. It should also update the value of :obj:`self.last_data`, so that the component status is consistent with the cached data.
+
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.task_thread`.
+
         """
         self.do_measure(**kwargs)
         with self.datalock:
@@ -666,6 +681,9 @@ class ModelComponent(metaclass=ABCMeta):
 
         This function is performs a measurement using the current configuration of :obj:`self.attrs`, and stores the result in :obj:`self.last_data`.
 
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.task_thread`.
+
         .. warning::
             This function should **not** touch :obj:`self.data`.
         """
@@ -684,7 +702,7 @@ class ModelComponent(metaclass=ABCMeta):
     @coerce_val
     def set_attr(self, attr: str, val: Val, **kwargs: dict) -> Val:
         """
-        Sets the specified :class:`Attr` to :obj:`val`.
+        Submits an action that sets the specified :class:`Attr` to :obj:`val`.
 
         This function should handle any data type coercion and validation using e.g. :obj:`Attr.maximum` and :obj:`Attr.minimum`.
 
