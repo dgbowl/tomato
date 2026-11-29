@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>tomato package &mdash; tomato 3.0rc6.post6 documentation</title>
+  <title>tomato package &mdash; tomato 3.0rc7.post2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/autodoc_pydantic.css" />
@@ -16,7 +16,7 @@
     <link rel="shortcut icon" href="../_static/tomato_ico.png"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=27fe198d"></script>
+      <script src="../_static/documentation_options.js?v=cbca3be4"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/js/theme.js"></script>
@@ -50,7 +50,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quick start guide</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usage.html">User guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../develop_tomato.html">Developing <strong>tomato</strong></a></li>
 <li class="toctree-l1"><a class="reference internal" href="../develop_driver.html">Developing <strong>tomato</strong> drivers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../version.html">Version history</a></li>
@@ -287,7 +287,6 @@
 <li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato-daemon-job-the-job-manager-of-tomato-daemon"><strong>tomato.daemon.job</strong>: the job manager of tomato daemon</a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato.daemon.job.method_validate"><code class="docutils literal notranslate"><span class="pre">method_validate()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato.daemon.job.find_matching_pipelines"><code class="docutils literal notranslate"><span class="pre">find_matching_pipelines()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato.daemon.job.kill_tomato_job"><code class="docutils literal notranslate"><span class="pre">kill_tomato_job()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato.daemon.job.manage_running"><code class="docutils literal notranslate"><span class="pre">manage_running()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato.daemon.job.check_queued"><code class="docutils literal notranslate"><span class="pre">check_queued()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.daemon.html#tomato.daemon.job.action_queued"><code class="docutils literal notranslate"><span class="pre">action_queued()</span></code></a></li>
@@ -408,6 +407,8 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.Settings"><code class="docutils literal notranslate"><span class="pre">Settings</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.Settings.action_interval"><code class="docutils literal notranslate"><span class="pre">Settings.action_interval</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.Settings.task_interval"><code class="docutils literal notranslate"><span class="pre">Settings.task_interval</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.Settings.idle_measurement_interval"><code class="docutils literal notranslate"><span class="pre">Settings.idle_measurement_interval</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.Settings.lpp_timeout"><code class="docutils literal notranslate"><span class="pre">Settings.lpp_timeout</span></code></a></li>
 </ul>
@@ -445,21 +446,25 @@
 <li class="toctree-l2"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent"><code class="docutils literal notranslate"><span class="pre">ModelComponent</span></code></a><ul>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.driver"><code class="docutils literal notranslate"><span class="pre">ModelComponent.driver</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.name"><code class="docutils literal notranslate"><span class="pre">ModelComponent.name</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.action_list"><code class="docutils literal notranslate"><span class="pre">ModelComponent.action_list</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.action_thread"><code class="docutils literal notranslate"><span class="pre">ModelComponent.action_thread</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.task_list"><code class="docutils literal notranslate"><span class="pre">ModelComponent.task_list</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.thread"><code class="docutils literal notranslate"><span class="pre">ModelComponent.thread</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.task_thread"><code class="docutils literal notranslate"><span class="pre">ModelComponent.task_thread</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.data"><code class="docutils literal notranslate"><span class="pre">ModelComponent.data</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.last_data"><code class="docutils literal notranslate"><span class="pre">ModelComponent.last_data</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.state"><code class="docutils literal notranslate"><span class="pre">ModelComponent.state</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.running_task"><code class="docutils literal notranslate"><span class="pre">ModelComponent.running_task</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.datalock"><code class="docutils literal notranslate"><span class="pre">ModelComponent.datalock</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.constants"><code class="docutils literal notranslate"><span class="pre">ModelComponent.constants</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.action_runner"><code class="docutils literal notranslate"><span class="pre">ModelComponent.action_runner()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.action_set"><code class="docutils literal notranslate"><span class="pre">ModelComponent.action_set()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.action_idle"><code class="docutils literal notranslate"><span class="pre">ModelComponent.action_idle()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.task_runner"><code class="docutils literal notranslate"><span class="pre">ModelComponent.task_runner()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.prepare_task"><code class="docutils literal notranslate"><span class="pre">ModelComponent.prepare_task()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.do_task"><code class="docutils literal notranslate"><span class="pre">ModelComponent.do_task()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.do_measure"><code class="docutils literal notranslate"><span class="pre">ModelComponent.do_measure()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.stop_task"><code class="docutils literal notranslate"><span class="pre">ModelComponent.stop_task()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.set_attr"><code class="docutils literal notranslate"><span class="pre">ModelComponent.set_attr()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.get_attr"><code class="docutils literal notranslate"><span class="pre">ModelComponent.get_attr()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.get_data"><code class="docutils literal notranslate"><span class="pre">ModelComponent.get_data()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.get_last_data"><code class="docutils literal notranslate"><span class="pre">ModelComponent.get_last_data()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="tomato.driverinterface_3_0.html#tomato.driverinterface_3_0.ModelComponent.attrs"><code class="docutils literal notranslate"><span class="pre">ModelComponent.attrs()</span></code></a></li>
@@ -2396,7 +2401,7 @@ will be stopped</p>
   <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
     <span class="rst-current-version" data-toggle="rst-current-version">
       <span class="fa fa-book"> Other Versions</span>
-      v: 3.0rc6.post6
+      v: 3.0rc7.post2
       <span class="fa fa-caret-down"></span>
     </span>
     <div class="rst-other-versions"> 

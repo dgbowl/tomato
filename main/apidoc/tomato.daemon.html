@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>tomato.daemon: Functions and modules comprising the tomato daemon &mdash; tomato 3.0rc6.post6 documentation</title>
+  <title>tomato.daemon: Functions and modules comprising the tomato daemon &mdash; tomato 3.0rc7.post2 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/autodoc_pydantic.css" />
@@ -16,7 +16,7 @@
     <link rel="shortcut icon" href="../_static/tomato_ico.png"/>
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=27fe198d"></script>
+      <script src="../_static/documentation_options.js?v=cbca3be4"></script>
       <script src="../_static/doctools.js?v=9bcbadda"></script>
       <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="../_static/js/theme.js"></script>
@@ -50,7 +50,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quick start guide</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usage.html">User guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../develop_tomato.html">Developing <strong>tomato</strong></a></li>
 <li class="toctree-l1"><a class="reference internal" href="../develop_driver.html">Developing <strong>tomato</strong> drivers</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../version.html">Version history</a></li>
@@ -109,7 +109,6 @@
 <li class="toctree-l5"><a class="reference internal" href="#tomato-daemon-job-the-job-manager-of-tomato-daemon"><strong>tomato.daemon.job</strong>: the job manager of tomato daemon</a></li>
 <li class="toctree-l5"><a class="reference internal" href="#tomato.daemon.job.method_validate"><code class="docutils literal notranslate"><span class="pre">method_validate()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="#tomato.daemon.job.find_matching_pipelines"><code class="docutils literal notranslate"><span class="pre">find_matching_pipelines()</span></code></a></li>
-<li class="toctree-l5"><a class="reference internal" href="#tomato.daemon.job.kill_tomato_job"><code class="docutils literal notranslate"><span class="pre">kill_tomato_job()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="#tomato.daemon.job.manage_running"><code class="docutils literal notranslate"><span class="pre">manage_running()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="#tomato.daemon.job.check_queued"><code class="docutils literal notranslate"><span class="pre">check_queued()</span></code></a></li>
 <li class="toctree-l5"><a class="reference internal" href="#tomato.daemon.job.action_queued"><code class="docutils literal notranslate"><span class="pre">action_queued()</span></code></a></li>
@@ -378,17 +377,6 @@
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="tomato.daemon.job.kill_tomato_job">
-<span class="sig-prename descclassname"><span class="pre">tomato.daemon.job.</span></span><span class="sig-name descname"><span class="pre">kill_tomato_job</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">process</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Process</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#tomato.daemon.job.kill_tomato_job" title="Link to this definition"></a></dt>
-<dd><p>Wrapper around <code class="xref py py-func docutils literal notranslate"><span class="pre">psutil.terminate()</span></code>.</p>
-<p>Here we kill the (grand)children of the process with the name of <cite>tomato-job</cite>, i.e. the individual task functions. This allows the <cite>tomato-job</cite> process to exit gracefully once the task functions join.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>On Windows, the <cite>tomato-job.exe</cite> process has two children: a <cite>python.exe</cite> process, which is the actual process running the job, and <cite>conhost.exe</cite> process, which we want to avoid killing.</p>
-</div>
-</dd></dl>
-
-<dl class="py function">
 <dt class="sig sig-object py" id="tomato.daemon.job.manage_running">
 <span class="sig-prename descclassname"><span class="pre">tomato.daemon.job.</span></span><span class="sig-name descname"><span class="pre">manage_running</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">daemon</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="tomato.html#tomato.models.Daemon" title="tomato.models.Daemon"><span class="pre">Daemon</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#tomato.daemon.job.manage_running" title="Link to this definition"></a></dt>
 <dd><p>Function that manages jobs within the tomato job manager.</p>
@@ -559,7 +547,7 @@
   <div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="versions">
     <span class="rst-current-version" data-toggle="rst-current-version">
       <span class="fa fa-book"> Other Versions</span>
-      v: 3.0rc6.post6
+      v: 3.0rc7.post2
       <span class="fa fa-caret-down"></span>
     </span>
     <div class="rst-other-versions"> 
