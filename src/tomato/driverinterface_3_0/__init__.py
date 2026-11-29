@@ -87,16 +87,16 @@ class Settings(BaseModel, extra="forbid"):
     """A :class:`~pydantic.BaseModel` used to store :obj:`DriverInterface.settings`. Should be instantiated by the :func:`__init__` function of the :class:`DriverInterface`, merging settings provided by the user with these per-driver defaults."""
 
     action_interval: float = 1.0
-    """The interval (in seconds) after which the action thread."""
+    """The timeout (in seconds) after which the action thread checks for shutdown. This interval can be used to perform periodic checks of the hardware state."""
 
     task_interval: float = 0.01
-    """The interval (in seconds) after which the task thread checks for its shutdown while waiting for a new :obj:`Task`."""
+    """The timeout/delay (in seconds) used in the task thread. The task thread checks for shutdown after this interval."""
 
     idle_measurement_interval: int | None = None
     """The interval (in seconds) after which an idle measurement via :func:`DriverInterace.cmp_measure` is to be triggered."""
 
     lpp_timeout: int = REQ_TIMEOUT
-    """The timeout (in seconds) for communication with this driver."""
+    """The timeout (in seconds) for communication with the driver process."""
 
 
 class ModelInterface(metaclass=ABCMeta):
@@ -536,8 +536,17 @@ class ModelComponent(metaclass=ABCMeta):
         self.constants = {}
 
     def action_runner(self) -> None:
+        """
+        Target function for the :obj:`self.action_thread` for handling hardware actions.
+
+        This function waits for an action passed using :obj:`self.action_list`, and then processes that action using :func:`self.action_set`. If no action is received within :obj:`Settings.action_interval`, the :func:`self.action_idle` is executed instead.
+
+        .. note::
+            Only functions called from this function should be interacting with the hardware. This includes :func:`self.action_set` and :func:`self.action_idle`.
+
+        """
         thread = current_thread()
-        logger = logging.getLogger(f"{__name__}.action_runner")
+        logger = logging.getLogger(f"{__name__}.action_runner({thread.native_id})")
         logger.debug("%s: started action runner", self.name)
 
         action_interval = self.driver.settings.action_interval
@@ -546,10 +555,11 @@ class ModelComponent(metaclass=ABCMeta):
                 action = self.action_list.get(block=True, timeout=action_interval)
                 logger.debug("%s: received action '%s'", self.name, action)
                 if action["action"] == "set":
-                    setattr(self, action["attr"], action["val"])
+                    self.action_set(attr=action["attr"], val=action["val"])
                 self.action_list.task_done()
                 logger.debug("%s: action completed", self.name)
             except queue.Empty:
+                self.action_idle()
                 continue
             except Exception as e:
                 logger.exception("%s: uncaught exception", self.name, exc_info=e)
@@ -557,30 +567,28 @@ class ModelComponent(metaclass=ABCMeta):
                 break
         logger.warning("%s: action runner thread is quitting", self.name)
 
+    def action_set(self, attr: str, val: Val) -> None:
+        setattr(self, attr, val)
+
+    def action_idle(self) -> None:
+        pass
+
     def task_runner(self) -> None:
         """
         Target function for the :obj:`self.task_thread` when handling :class:`Tasks`.
 
         This function waits for a :class:`Task` passed using :obj:`self.task_list`, then handles setting all :class:`Attrs` using the :func:`prepare_task` function, and finally handles the main loop of the task, periodically running the :func:`do_task` function (using :obj:`task.sampling_interval`) until the maximum task duration (i.e. :obj:`task.max_duration`) is exceeded.
 
-        The :obj:`self.task_thread` is reset to None.̣̣
+        The :obj:`self.task_thread` is reset to None.
         """
         thread = current_thread()
-        logger = logging.getLogger(f"{__name__}.task_runner")
+        logger = logging.getLogger(f"{__name__}.task_runner({thread.native_id})")
         logger.debug("%s: started task runner", self.name)
         task_interval = self.driver.settings.task_interval
         while getattr(thread, "do_run"):  # noqa: B009
             try:
                 task: Task | str = self.task_list.get(block=True, timeout=task_interval)
-            except queue.Empty:
-                continue
-            except Exception as e:
-                logger.exception("%s: uncaught exception", self.name, exc_info=e)
-                setattr(thread, "do_run", False)  # noqa: B010
-                self.state = "stop"
-                break
-
-            try:
+                self.task_list.task_done()
                 setattr(thread, "do_run_task", False)  # noqa: B010
                 if isinstance(task, Task):
                     self.state = "task"
@@ -613,14 +621,14 @@ class ModelComponent(metaclass=ABCMeta):
                     logger.critical("%s: unknown task received: '%s'", self.name, task)
                     setattr(thread, "do_run", False)  # noqa: B010
                     break
-                self.task_list.task_done()
+            except queue.Empty:
+                self.state = "idle"
+                self.running_task = None
             except Exception as e:
                 logger.exception("%s: uncaught exception", self.name, exc_info=e)
                 setattr(thread, "do_run", False)  # noqa: B010
                 self.state = "stop"
                 break
-            self.state = "idle"
-            self.running_task = None
         logger.warning("%s: task runner thread is quitting", self.name)
 
     def prepare_task(self, task: Task, **kwargs: dict) -> None:
