@@ -42,7 +42,8 @@ dependencies = [
 testing = [
     "pytest",
     "pytest-env",
-    "tomato-example-counter >= 3.0.0rc6",
+    # "tomato-example-counter >= 3.0.0rc6",
+    "tomato-example-counter @ git+https://github.com/dgbowl/tomato-example-counter.git@new_3.0",
     "tomato-example-trig >= 2.1.1, < 3.0",
 ]
 docs = [
@@ -55,7 +56,8 @@ rocrate = [
     "rocrate >= 0.14"
 ]
 psutil = [
-    "tomato-psutil >= 3.0.0rc1",
+    "tomato-psutil @ git+https://github.com/dgbowl/tomato-psutil.git@new_3.0",
+    #"tomato-psutil >= 3.0.0rc1",
 ]
 
 [project.urls]

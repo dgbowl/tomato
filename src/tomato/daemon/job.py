@@ -128,33 +128,6 @@ def find_matching_pipelines(
     return candidates
 
 
-def kill_tomato_job(process: psutil.Process):
-    """
-    Wrapper around :func:`psutil.terminate`.
-
-    Here we kill the (grand)children of the process with the name of `tomato-job`, i.e. the individual task functions. This allows the `tomato-job` process to exit gracefully once the task functions join.
-
-    .. note::
-
-        On Windows, the `tomato-job.exe` process has two children: a `python.exe` process, which is the actual process running the job, and `conhost.exe` process, which we want to avoid killing.
-
-    """
-    logger = logging.getLogger(f"{__name__}.kill_tomato_job")
-    if psutil.WINDOWS:
-        pc = [p for p in process.children() if p.name() not in {"conhost.exe"}]
-        to_kill = []
-        for child in pc:
-            to_kill += child.children()
-    elif psutil.POSIX:
-        to_kill = [p for p in process.children()]
-    for proc in to_kill:
-        logger.warning(f"killing process {proc.name()!r} with pid {proc.pid}")
-        proc.terminate()
-    gone, alive = psutil.wait_procs(to_kill, timeout=1)
-    logger.debug(f"{gone=}")
-    logger.debug(f"{alive=}")
-
-
 def manage_running(daemon: Daemon):
     """
     Function that manages jobs within the tomato job manager.
@@ -201,9 +174,10 @@ def manage_running(daemon: Daemon):
             if pidexists:
                 logger.info("%d: job with pid %d will be terminated", job.id, job.pid)
                 proc = psutil.Process(pid=job.pid)
-                kill_tomato_job(proc)
-                merge_netcdfs(job)
+                proc.terminate()
+                proc.wait()
                 logger.info("%d: job with pid %d was terminated", job.id, job.pid)
+                merge_netcdfs(job)
             update = True
             params = {"status": "cd", "pid": None}
         # dead jobs marked as running (status == 'r') should be cleared

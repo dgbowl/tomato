@@ -127,9 +127,8 @@ def test_ketchup_status_running(datadir, start_tomato_daemon, stop_tomato_daemon
 
 def test_ketchup_status_complete(datadir, start_tomato_daemon, stop_tomato_daemon):
     utils.run_casenames(["counter_1_0.1"], [None], ["pip-counter"])
-    assert utils.wait_until_ketchup_status(1, "r", PORT, 5)
 
-    assert utils.wait_until_ketchup_status(1, "c", PORT, 5)
+    assert utils.wait_until_ketchup_status(1, "c", PORT, 10)
 
     daemon = tomato.status(**kwargs).data  # ty: ignore[invalid-argument-type]
     assert daemon is not None

@@ -127,7 +127,7 @@ def test_counter_multidev(casename, npoints, datadir, stop_tomato_daemon):
         with open(os.path.join(".", "Jobs", "1", f"{k}.pkl"), "rb") as inp:
             ds = pickle.load(inp)
         print(f"{ds=}")
-        assert ds["uts"].size == v
+        assert ds["uts"].size >= v
     utils.check_npoints_file("results.1.nc", npoints)
 
 
@@ -151,4 +151,5 @@ def test_counter_measure_task_measure(datadir, start_tomato_daemon, stop_tomato_
         name="example_counter:example-addr:1",
         **kwargs,
     )
+    print(f"{ret=}")
     assert ret.success

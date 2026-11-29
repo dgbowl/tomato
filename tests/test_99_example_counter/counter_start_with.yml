@@ -9,16 +9,22 @@ method:
     max_duration: 2.0
     sampling_interval: 0.2
     task_name: task-1
+    task_params:
+      choice: green
   - component_role: "counter-1"
     technique_name: "count"
     max_duration: 2.0
     sampling_interval: 0.2
     task_name: task-2
+    task_params:
+      choice: blue
   - component_role: "counter-1"
     technique_name: "count"
     max_duration: 2.0
     sampling_interval: 0.2
     task_name: task-3
+    task_params:
+      choice: red
   - component_role: "counter-2"
     technique_name: "random"
     max_duration: 300.0

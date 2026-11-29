@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from tomato.daemon.lpp import REQ_TIMEOUT
 from tomato.driverinterface_3_0.decorators import (
     coerce_type,
+    coerce_val,
     in_devmap,
     to_reply,
 )
@@ -85,11 +86,17 @@ class Status(BaseModel):
 class Settings(BaseModel, extra="forbid"):
     """A :class:`~pydantic.BaseModel` used to store :obj:`DriverInterface.settings`. Should be instantiated by the :func:`__init__` function of the :class:`DriverInterface`, merging settings provided by the user with these per-driver defaults."""
 
+    action_interval: float = 1.0
+    """The timeout (in seconds) after which the action thread checks for shutdown. This interval can be used to perform periodic checks of the hardware state."""
+
+    task_interval: float = 0.01
+    """The timeout/delay (in seconds) used in the task thread. The task thread checks for shutdown after this interval."""
+
     idle_measurement_interval: int | None = None
     """The interval (in seconds) after which an idle measurement via :func:`DriverInterace.cmp_measure` is to be triggered."""
 
     lpp_timeout: int = REQ_TIMEOUT
-    """The timeout (in seconds) for communication with this driver."""
+    """The timeout (in seconds) for communication with the driver process."""
 
 
 class ModelInterface(metaclass=ABCMeta):
@@ -210,14 +217,14 @@ class ModelInterface(metaclass=ABCMeta):
     @in_devmap
     def cmp_set_attr(
         self, attr: str, val: Val, name: str, **kwargs: dict
-    ) -> tuple[bool, str, Val]:
+    ) -> tuple[bool, str, None]:
         """
         Set value of the :class:`Attr` of the specified device component.
 
         Pass-through to the :func:`ModelDevice.set_attr` function. No type or read-write validation performed here! Returns the validated or coerced value as the :obj:`Reply.data`.
         """
-        ret = self.devmap[name].set_attr(attr=attr, val=val, **kwargs)
-        return (True, f"attr {attr!r} of component {name!r} set to {ret}", ret)
+        ret = self.devmap[name].set_attr(attr=attr, val=val)
+        return (True, f"attr {attr!r} of component {name!r} set to {ret} queued", ret)
 
     @to_reply
     @in_devmap
@@ -230,7 +237,7 @@ class ModelInterface(metaclass=ABCMeta):
         Pass-through to the :func:`ModelDevice.get_attr` function. No type coercion is done here. Returns the value as the :obj:`Reply.data`.
 
         """
-        ret = self.devmap[name].get_attr(attr=attr, **kwargs)
+        ret = getattr(self.devmap[name], attr)
         return (True, f"attr {attr!r} of component {name!r} is: {ret}", ret)
 
     @to_reply
@@ -243,7 +250,7 @@ class ModelInterface(metaclass=ABCMeta):
 
         Passthrough to :func:`ModelDevice.status`. Returns the :class:`dict` of attribute values marked as ``status=True``.
         """
-        ret = self.devmap[name].status()
+        ret = self.devmap[name].status(**kwargs)
         msg = f"component {name!r} is{' ' if ret.connected else ' not '}connected"
         return (True, msg, ret)
 
@@ -298,7 +305,7 @@ class ModelInterface(metaclass=ABCMeta):
 
     @to_reply
     @in_devmap
-    def cmp_measure(self, name: str, **kwargs: dict) -> tuple[bool, str, None]:
+    def cmp_measure(self, name: str, **kwargs: dict) -> tuple[bool, str, str | None]:
         """
         Do a single measurement on the component according to its current configuration.
 
@@ -306,7 +313,7 @@ class ModelInterface(metaclass=ABCMeta):
 
         """
         if self.devmap[name].state != "idle":
-            return (False, f"component {name!r} is not idle", None)
+            return (False, f"component {name!r} is not idle", self.devmap[name].state)
         elif not self.devmap[name].task_list.empty():
             return (False, f"task list component {name!r} not empty", None)
         else:
@@ -492,11 +499,17 @@ class ModelComponent(metaclass=ABCMeta):
     name: str
     """The name in :obj:`self.driver.devmap` referring to this object."""
 
-    thread: Thread
-    """The worker :class:`Thread`."""
+    task_thread: Thread
+    """The task worker :class:`Thread`."""
 
     task_list: queue.Queue
     """A :class:`~queue.Queue` used to pass :class:`Tasks` to the worker :class:`Thread`."""
+
+    action_thread: Thread
+    """The action worker :class:`Thread`."""
+
+    action_list: queue.Queue
+    """A :class:`~queue.Queue` used to pass commands to the hardware via the action :class:`Thread`."""
 
     state: str | None = None
     """A :class:`str` holding the component state."""
@@ -506,11 +519,15 @@ class ModelComponent(metaclass=ABCMeta):
     def __init__(self, driver, name, **kwargs) -> None:
         self.driver = driver
         self.name = name
+        self.action_list = queue.Queue()
+        self.action_thread = Thread(target=self.action_runner, daemon=True)
+        setattr(self.action_thread, "do_run", True)  # noqa: B010
+        self.action_thread.start()
         self.task_list = queue.Queue()
-        self.thread = Thread(target=self.task_runner, daemon=True)
-        setattr(self.thread, "do_run", True)  # noqa: B010
-        setattr(self.thread, "do_run_task", False)  # noqa: B010
-        self.thread.start()
+        self.task_thread = Thread(target=self.task_runner, daemon=True)
+        setattr(self.task_thread, "do_run", True)  # noqa: B010
+        setattr(self.task_thread, "do_run_task", False)  # noqa: B010
+        self.task_thread.start()
         self.data = None
         self.last_data = None
         self.state = "idle"
@@ -518,26 +535,71 @@ class ModelComponent(metaclass=ABCMeta):
         self.datalock = RLock()
         self.constants = {}
 
-    def task_runner(self) -> None:
+    def action_runner(self) -> None:
         """
-        Target function for the :obj:`self.thread` when handling :class:`Tasks`.
+        Target function for the :obj:`self.action_thread` for handling hardware actions.
 
-        This function waits for a :class:`Task` passed using :obj:`self.task_list`, then handles setting all :class:`Attrs` using the :func:`prepare_task` function, and finally handles the main loop of the task, periodically running the :func:`do_task` function (using `task.sampling_interval`) until the maximum task duration (i.e. `task.max_duration`) is exceeded.
-
-        The :obj:`self.thread` is reset to None.
+        This function waits for an action passed using :obj:`self.action_list`, and then processes that action using :func:`self.action_set`. If no action is received within :obj:`Settings.action_interval`, the :func:`self.action_idle` is executed instead.
         """
         thread = current_thread()
+        logger = logging.getLogger(f"{__name__}.action_runner({thread.native_id})")
+        logger.debug("%s: started action runner", self.name)
+
+        action_interval = self.driver.settings.action_interval
         while getattr(thread, "do_run"):  # noqa: B009
             try:
-                task: Task | str = self.task_list.get(timeout=1)
+                action = self.action_list.get(block=True, timeout=action_interval)
+                logger.debug("%s: received action '%s'", self.name, action)
+                if action["action"] == "set":
+                    self.action_set(attr=action["attr"], val=action["val"])
+                self.action_list.task_done()
+                logger.debug("%s: action completed", self.name)
             except queue.Empty:
+                self.action_idle()
                 continue
             except Exception as e:
-                logger.critical(e, exc_info=True)
+                logger.exception("%s: uncaught exception", self.name, exc_info=e)
                 setattr(thread, "do_run", False)  # noqa: B010
                 break
+        logger.warning("%s: action runner thread is quitting", self.name)
 
+    def action_set(self, attr: str, val: Val) -> None:
+        """
+        Helper function for processing "set" attribute actions.
+
+        This function should also set the attribute on :obj:`self` to the required value, if communication with the hardware is successful.
+
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.action_thread`.
+        """
+        setattr(self, attr, val)
+
+    def action_idle(self) -> None:
+        """
+        Helper function for performing any actions when the :obj:`self.action_thread` is idle.
+
+        This function gets triggered only after a timeout (:obj:`action_interval`) in the :obj:`self.action_thread` has been reached without receiving another action. It can be used to define regular fetch of attribute values from the device.
+
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.action_thread`.
+        """
+
+    def task_runner(self) -> None:
+        """
+        Target function for the :obj:`self.task_thread` when handling :class:`Tasks`.
+
+        This function waits for a :class:`Task` passed using :obj:`self.task_list`, then handles setting all :class:`Attrs` using the :func:`prepare_task` function, and finally handles the main loop of the task, periodically running the :func:`do_task` function (using :obj:`task.sampling_interval`) until the maximum task duration (i.e. :obj:`task.max_duration`) is exceeded.
+
+        The :obj:`self.task_thread` is reset to None.
+        """
+        thread = current_thread()
+        logger = logging.getLogger(f"{__name__}.task_runner({thread.native_id})")
+        logger.debug("%s: started task runner", self.name)
+        task_interval = self.driver.settings.task_interval
+        while getattr(thread, "do_run"):  # noqa: B009
             try:
+                task: Task | str = self.task_list.get(block=True, timeout=task_interval)
+                self.task_list.task_done()
                 setattr(thread, "do_run_task", False)  # noqa: B010
                 if isinstance(task, Task):
                     self.state = "task"
@@ -546,7 +608,8 @@ class ModelComponent(metaclass=ABCMeta):
                     setattr(thread, "do_run_task", True)  # noqa: B010
                     t_0 = time.perf_counter()
                     t_p = t_0
-                    self.data = None
+                    with self.datalock:
+                        self.data = None
                     while getattr(thread, "do_run_task") and getattr(thread, "do_run"):  # noqa: B009
                         t_n = time.perf_counter()
                         if t_n - t_p > task.sampling_interval:
@@ -556,9 +619,7 @@ class ModelComponent(metaclass=ABCMeta):
                         if t_n - t_0 > task.max_duration:
                             setattr(thread, "do_run_task", False)  # noqa: B010
                             break
-                        # We want the inner task loop to run every 10 - 200 ms,
-                        # so that cancelled tasks can be processed quickly
-                        time.sleep(min(0.2, max(0.01, task.sampling_interval / 20)))
+                        time.sleep(task_interval)
                     logger.info("%s: task '%s' is done", self.name, task.technique_name)
                 elif task == "measure":
                     self.state = "meas"
@@ -571,14 +632,14 @@ class ModelComponent(metaclass=ABCMeta):
                     logger.critical("%s: unknown task received: '%s'", self.name, task)
                     setattr(thread, "do_run", False)  # noqa: B010
                     break
-                self.task_list.task_done()
+            except queue.Empty:
+                self.state = "idle"
+                self.running_task = None
             except Exception as e:
-                logger.critical(e, exc_info=True)
+                logger.exception("%s: uncaught exception", self.name, exc_info=e)
                 setattr(thread, "do_run", False)  # noqa: B010
+                self.state = "stop"
                 break
-            self.state = "idle"
-            self.running_task = None
-        self.state = "stop"
         logger.warning("%s: task runner thread is quitting", self.name)
 
     def prepare_task(self, task: Task, **kwargs: dict) -> None:
@@ -587,7 +648,8 @@ class ModelComponent(metaclass=ABCMeta):
         """
         if task.task_params is not None:
             for k, v in task.task_params.items():
-                self.set_attr(attr=k, val=v)
+                action = {"action": "set", "attr": k, "val": v}
+                self.action_list.put(action)
 
     def do_task(
         self, task: Task, t_start: float, t_now: float, t_prev: float, **kwargs: dict
@@ -596,6 +658,10 @@ class ModelComponent(metaclass=ABCMeta):
         Periodically called task execution function.
 
         This function is responsible for updating :obj:`self.data` with new data, i.e. performing the measurement. It should also update the value of :obj:`self.last_data`, so that the component status is consistent with the cached data.
+
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.task_thread`.
+
         """
         self.do_measure(**kwargs)
         with self.datalock:
@@ -615,31 +681,36 @@ class ModelComponent(metaclass=ABCMeta):
 
         This function is performs a measurement using the current configuration of :obj:`self.attrs`, and stores the result in :obj:`self.last_data`.
 
+        .. note::
+            This function may interact with the hardware, as it's not directly called from the main thread, but indirectly via :obj:`self.task_thread`.
+
         .. warning::
             This function should **not** touch :obj:`self.data`.
         """
 
     def stop_task(self, **kwargs: dict) -> None:
         """Stops the currently running task."""
-        if hasattr(self.thread, "do_run_task"):
+        do_run_task = getattr(self.task_thread, "do_run_task", None)
+        if do_run_task is True:
             logger.info("%s: sending stop task signal", self.name)
-            setattr(self.thread, "do_run_task", False)  # noqa: B010
+            setattr(self.task_thread, "do_run_task", False)  # noqa: B010
+        elif do_run_task is False:
+            logger.debug("%s: stop task signal previously sent", self.name)
         else:
             logger.warning("%s: cannot send stop task signal on this cmp", self.name)
 
-    @abstractmethod
+    @coerce_val
     def set_attr(self, attr: str, val: Val, **kwargs: dict) -> Val:
         """
-        Sets the specified :class:`Attr` to :obj:`val`.
+        Submits an action that sets the specified :class:`Attr` to :obj:`val`.
 
         This function should handle any data type coercion and validation using e.g. :obj:`Attr.maximum` and :obj:`Attr.minimum`.
 
         Returns the coerced value corresponding to :obj:`val`.
         """
-
-    @abstractmethod
-    def get_attr(self, attr: str, **kwargs: dict) -> Val:
-        """Reads the value of the specified :class:`Attr`."""
+        action = {"action": "set", "attr": attr, "val": val}
+        self.action_list.put(action, block=False)
+        return val
 
     def get_data(self, **kwargs: dict) -> xr.Dataset | None:
         """
@@ -673,7 +744,7 @@ class ModelComponent(metaclass=ABCMeta):
         attrs = {}
         for attr, props in self.attrs().items():
             if props.status:
-                attrs[attr] = self.get_attr(attr)
+                attrs[attr] = getattr(self, attr)
 
         ret = Status(
             connected=True,
@@ -693,18 +764,20 @@ class ModelComponent(metaclass=ABCMeta):
         By default a pass-through to :func:`ModelComponent.stop_task`.
         """
         self.stop_task(**kwargs)
-        if self.thread.is_alive():
+        if self.task_thread.is_alive() and getattr(self.task_thread, "do_run"):  # noqa: B009
             logger.info("%s: stopping task thread", self.name)
-            setattr(self.thread, "do_run", False)  # noqa: B010
-            self.thread.join()
+            setattr(self.task_thread, "do_run", False)  # noqa: B010
+        self.state = "stop"
 
-    @abstractmethod
     def quit(self, **kwargs) -> None:
         """
         Quits the component.
 
         This function makes the component ready to quit. When accessed via the :func:`ModelInterface.cmp_quit`, it is always called after :func:`ModelComponent.stop`, therefore all :class:`Tasks` on the device can be assumed to be stopped.
         """
+        if self.action_thread.is_alive():
+            logger.info("%s: stopping action thread", self.name)
+            setattr(self.action_thread, "do_run", False)  # noqa: B010
 
     def reset(self, **kwargs) -> None:
         """
@@ -713,13 +786,12 @@ class ModelComponent(metaclass=ABCMeta):
         This function makes the component ready to accept new :class:`Task`. When accessed via the :func:`ModelInterface.cmp_reset`, it is always called after :func:`ModelComponent.stop`, therefore all :class:`Tasks` on the device can be assumed to be stopped.
         """
         logger.info("%s: resetting component", self.name)
-        self.state = "stop"
         self.data = None
         self.datalock = RLock()
         self.task_list = queue.Queue()
-        self.thread = Thread(target=self.task_runner, daemon=True)
-        setattr(self.thread, "do_run", True)  # noqa: B010
-        setattr(self.thread, "do_run_task", False)  # noqa: B010
-        self.thread.start()
+        self.task_thread = Thread(target=self.task_runner, daemon=True)
+        setattr(self.task_thread, "do_run", True)  # noqa: B010
+        setattr(self.task_thread, "do_run_task", False)  # noqa: B010
+        self.task_thread.start()
         logger.info("%s: reset of component is done", self.name)
         self.state = "idle"
