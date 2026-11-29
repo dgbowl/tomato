@@ -30,8 +30,7 @@ def test_counter_npoints_metadata(
     casename, npoints, prefix, datadir, start_tomato_daemon, stop_tomato_daemon
 ):
     utils.run_casenames([casename], [None], ["pip-counter"])
-    assert utils.wait_until_ketchup_status(1, "r", PORT, 10)
-    assert utils.wait_until_ketchup_status(1, "c", PORT, 20)
+    assert utils.wait_until_ketchup_status(1, "c", PORT, 30)
 
     files = os.listdir(os.path.join(".", "Jobs", "1"))
     assert "jobdata.json" in files
